@@ -27,6 +27,15 @@ practice for these routines.
 # install.packages("pak")
 pak::pak("FJRubio67/HazReg")
 library(HazReg)
+
+# or
+
+install.packages("remotes")
+
+remotes::install_github(
+  "FJRubio67/HazReg",
+  dependencies = TRUE
+)
 ```
 
 ## Main functions
