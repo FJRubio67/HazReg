@@ -80,18 +80,58 @@ The copula parameter can be a scalar (`des_cop = NULL`), or it can depend on cov
 through a linear predictor on the link scale, $g(\vartheta_i) = \gamma_0 + {\bf z}_i^{\top}\gamma$,
 where ${\bf z}_i$ are the rows of the design matrix `des_cop` (an intercept is always included).
 
-## Likelihood
+## Notation and log-likelihood
 
-Let $\delta_{ji}$ be the vital status indicator of $T_{ji}$, and $u_i = S_1(t_{1i})$,
-$v_i = S_2(t_{2i})$. The log-likelihood is the sum of the following contributions,
-depending on which of the two times are observed:
+Consider a sample of $n$ individuals and, for $i = 1, \dots, n$ and margin $j = 1, 2$,
+the following notation:
 
-| $\delta_1$ | $\delta_2$ | Contribution |
-|:---:|:---:|:---|
-| 1 | 1 | $\log c(u, v) + \log f_1(t_1) + \log f_2(t_2)$ |
-| 1 | 0 | $\log \partial_u C(u, v) + \log f_1(t_1)$ |
-| 0 | 1 | $\log \partial_v C(u, v) + \log f_2(t_2)$ |
-| 0 | 0 | $\log C(u, v)$ |
+* $t_{ji}$: observed time, the minimum of the time to event $T_{ji}$ and the censoring time (column $j$ of `times`).
+* $\delta_{ji}$: vital status indicator, with $\delta_{ji} = 1$ if $T_{ji}$ is observed and $\delta_{ji} = 0$ if it is right-censored (column $j$ of `status`).
+* ${\bf x}_{ji} \in \mathbb{R}^{p_j}$ and $\tilde{\bf x}_{ji} \in \mathbb{R}^{q_j}$: hazard-level and time-level covariates, the $i$-th rows of the design matrices `desj` and `des_tj`.
+* ${\bf z}_i \in \mathbb{R}^{r}$: covariates for the copula parameter, the $i$-th row of `des_cop`.
+* $h_{0j}(\cdot\,; \theta_j)$ and $H_{0j}(\cdot\,; \theta_j) = \int_0^{\cdot} h_{0j}(s; \theta_j)\,ds$: baseline hazard and cumulative hazard of margin $j$, with baseline parameters $\theta_j$ (`dist[j]`).
+* $\alpha_j \in \mathbb{R}^{q_j}$ and $\beta_j \in \mathbb{R}^{p_j}$: time-level and hazard-level regression coefficients of margin $j$.
+
+Under the GH structure, the marginal hazard, cumulative hazard, survival and density
+functions of margin $j$ are
+
+$$
+\begin{aligned}
+h_{ji}(t) &= h_{0j}\left(t e^{\tilde{\bf x}_{ji}^{\top}\alpha_j}; \theta_j\right) e^{{\bf x}_{ji}^{\top}\beta_j}, \qquad
+H_{ji}(t) = H_{0j}\left(t e^{\tilde{\bf x}_{ji}^{\top}\alpha_j}; \theta_j\right) e^{{\bf x}_{ji}^{\top}\beta_j - \tilde{\bf x}_{ji}^{\top}\alpha_j}, \\
+S_{ji}(t) &= \exp\{-H_{ji}(t)\}, \qquad f_{ji}(t) = h_{ji}(t) S_{ji}(t).
+\end{aligned}
+$$
+
+The other structures are special cases: PH ($\alpha_j = 0$), AFT
+($\tilde{\bf x}_{ji} = {\bf x}_{ji}$ and $\alpha_j = \beta_j$), AH ($\beta_j = 0$), and
+baseline ($\alpha_j = \beta_j = 0$).
+
+For the copula $C(u, v; \vartheta)$, let $C_u = \partial C/\partial u$,
+$C_v = \partial C/\partial v$ and $c = \partial^2 C/\partial u \partial v$ be its partial
+derivatives and density. The copula parameter of individual $i$ is
+$\vartheta_i = g^{-1}(\gamma_0 + {\bf z}_i^{\top}\gamma)$, where $g$ is the link function
+of the family (Section 1.2); when `des_cop = NULL`, $\vartheta_i = g^{-1}(\gamma_0)$
+for all $i$. Finally, let $u_i = S_{1i}(t_{1i})$ and $v_i = S_{2i}(t_{2i})$.
+
+The log-likelihood function of
+$\psi = (\theta_1, \alpha_1, \beta_1, \theta_2, \alpha_2, \beta_2, \gamma_0, \gamma)$ is
+
+$$
+\begin{aligned}
+\ell(\psi) = \sum_{i=1}^{n} \Big\{ & \delta_{1i}\delta_{2i} \log c(u_i, v_i; \vartheta_i)
++ \delta_{1i}(1 - \delta_{2i}) \log C_u(u_i, v_i; \vartheta_i) \\
+& + (1 - \delta_{1i})\delta_{2i} \log C_v(u_i, v_i; \vartheta_i)
++ (1 - \delta_{1i})(1 - \delta_{2i}) \log C(u_i, v_i; \vartheta_i) \\
+& + \delta_{1i} \left[\log h_{1i}(t_{1i}) - H_{1i}(t_{1i})\right]
++ \delta_{2i} \left[\log h_{2i}(t_{2i}) - H_{2i}(t_{2i})\right] \Big\}.
+\end{aligned}
+$$
+
+The four copula terms correspond to both times observed, only $T_1$ observed, only $T_2$
+observed, and both times censored. `MGHMLE` maximises $\ell(\psi)$ with all positive
+parameters log-transformed and the copula parameter on its link scale, so that $\psi$
+lies on the real line.
 
 ## Inputs and outputs
 

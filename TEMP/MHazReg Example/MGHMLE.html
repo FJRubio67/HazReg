@@ -134,7 +134,7 @@ window.Quarto = {
   <ul class="collapse">
   <li><a href="#marginal-hazard-structures" id="toc-marginal-hazard-structures" class="nav-link" data-scroll-target="#marginal-hazard-structures"><span class="header-section-number">1.1</span> Marginal hazard structures</a></li>
   <li><a href="#copulas" id="toc-copulas" class="nav-link" data-scroll-target="#copulas"><span class="header-section-number">1.2</span> Copulas</a></li>
-  <li><a href="#likelihood" id="toc-likelihood" class="nav-link" data-scroll-target="#likelihood"><span class="header-section-number">1.3</span> Likelihood</a></li>
+  <li><a href="#notation-and-log-likelihood" id="toc-notation-and-log-likelihood" class="nav-link" data-scroll-target="#notation-and-log-likelihood"><span class="header-section-number">1.3</span> Notation and log-likelihood</a></li>
   <li><a href="#inputs-and-outputs" id="toc-inputs-and-outputs" class="nav-link" data-scroll-target="#inputs-and-outputs"><span class="header-section-number">1.4</span> Inputs and outputs</a></li>
   </ul></li>
   <li><a href="#illustrative-example-r-code" id="toc-illustrative-example-r-code" class="nav-link" data-scroll-target="#illustrative-example-r-code"><span class="header-section-number">2</span> Illustrative example: R code</a>
@@ -281,40 +281,39 @@ h_j(t; \alpha_j, \beta_j, \theta_j, {\bf x}_j) = h_{0j}\left(t \exp\{\tilde{\bf 
 <p>The Clayton, Gumbel and Joe copulas are also available rotated by 90 and 270 degrees (<code>"C90"</code>, <code>"C270"</code>, <code>"G90"</code>, <code>"G270"</code>, <code>"J90"</code>, <code>"J270"</code>), which give negative dependence. The rotations are defined as <span class="math inline">\(C_{90}(u, v) = v - C(1 - u, v)\)</span>, <span class="math inline">\(C_{180}(u, v) = u + v - 1 + C(1 - u, 1 - v)\)</span> and <span class="math inline">\(C_{270}(u, v) = u - C(u, 1 - v)\)</span>.</p>
 <p>The copula parameter can be a scalar (<code>des_cop = NULL</code>), or it can depend on covariates through a linear predictor on the link scale, <span class="math inline">\(g(\vartheta_i) = \gamma_0 + {\bf z}_i^{\top}\gamma\)</span>, where <span class="math inline">\({\bf z}_i\)</span> are the rows of the design matrix <code>des_cop</code> (an intercept is always included).</p>
 </section>
-<section id="likelihood" class="level2" data-number="1.3">
-<h2 data-number="1.3" class="anchored" data-anchor-id="likelihood"><span class="header-section-number">1.3</span> Likelihood</h2>
-<p>Let <span class="math inline">\(\delta_{ji}\)</span> be the vital status indicator of <span class="math inline">\(T_{ji}\)</span>, and <span class="math inline">\(u_i = S_1(t_{1i})\)</span>, <span class="math inline">\(v_i = S_2(t_{2i})\)</span>. The log-likelihood is the sum of the following contributions, depending on which of the two times are observed:</p>
-<table class="caption-top table">
-<thead>
-<tr class="header">
-<th style="text-align: center;"><span class="math inline">\(\delta_1\)</span></th>
-<th style="text-align: center;"><span class="math inline">\(\delta_2\)</span></th>
-<th style="text-align: left;">Contribution</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: center;">1</td>
-<td style="text-align: center;">1</td>
-<td style="text-align: left;"><span class="math inline">\(\log c(u, v) + \log f_1(t_1) + \log f_2(t_2)\)</span></td>
-</tr>
-<tr class="even">
-<td style="text-align: center;">1</td>
-<td style="text-align: center;">0</td>
-<td style="text-align: left;"><span class="math inline">\(\log \partial_u C(u, v) + \log f_1(t_1)\)</span></td>
-</tr>
-<tr class="odd">
-<td style="text-align: center;">0</td>
-<td style="text-align: center;">1</td>
-<td style="text-align: left;"><span class="math inline">\(\log \partial_v C(u, v) + \log f_2(t_2)\)</span></td>
-</tr>
-<tr class="even">
-<td style="text-align: center;">0</td>
-<td style="text-align: center;">0</td>
-<td style="text-align: left;"><span class="math inline">\(\log C(u, v)\)</span></td>
-</tr>
-</tbody>
-</table>
+<section id="notation-and-log-likelihood" class="level2" data-number="1.3">
+<h2 data-number="1.3" class="anchored" data-anchor-id="notation-and-log-likelihood"><span class="header-section-number">1.3</span> Notation and log-likelihood</h2>
+<p>Consider a sample of <span class="math inline">\(n\)</span> individuals and, for <span class="math inline">\(i = 1, \dots, n\)</span> and margin <span class="math inline">\(j = 1, 2\)</span>, the following notation:</p>
+<ul>
+<li><span class="math inline">\(t_{ji}\)</span>: observed time, the minimum of the time to event <span class="math inline">\(T_{ji}\)</span> and the censoring time (column <span class="math inline">\(j\)</span> of <code>times</code>).</li>
+<li><span class="math inline">\(\delta_{ji}\)</span>: vital status indicator, with <span class="math inline">\(\delta_{ji} = 1\)</span> if <span class="math inline">\(T_{ji}\)</span> is observed and <span class="math inline">\(\delta_{ji} = 0\)</span> if it is right-censored (column <span class="math inline">\(j\)</span> of <code>status</code>).</li>
+<li><span class="math inline">\({\bf x}_{ji} \in \mathbb{R}^{p_j}\)</span> and <span class="math inline">\(\tilde{\bf x}_{ji} \in \mathbb{R}^{q_j}\)</span>: hazard-level and time-level covariates, the <span class="math inline">\(i\)</span>-th rows of the design matrices <code>desj</code> and <code>des_tj</code>.</li>
+<li><span class="math inline">\({\bf z}_i \in \mathbb{R}^{r}\)</span>: covariates for the copula parameter, the <span class="math inline">\(i\)</span>-th row of <code>des_cop</code>.</li>
+<li><span class="math inline">\(h_{0j}(\cdot\,; \theta_j)\)</span> and <span class="math inline">\(H_{0j}(\cdot\,; \theta_j) = \int_0^{\cdot} h_{0j}(s; \theta_j)\,ds\)</span>: baseline hazard and cumulative hazard of margin <span class="math inline">\(j\)</span>, with baseline parameters <span class="math inline">\(\theta_j\)</span> (<code>dist[j]</code>).</li>
+<li><span class="math inline">\(\alpha_j \in \mathbb{R}^{q_j}\)</span> and <span class="math inline">\(\beta_j \in \mathbb{R}^{p_j}\)</span>: time-level and hazard-level regression coefficients of margin <span class="math inline">\(j\)</span>.</li>
+</ul>
+<p>Under the GH structure, the marginal hazard, cumulative hazard, survival and density functions of margin <span class="math inline">\(j\)</span> are</p>
+<p><span class="math display">\[
+\begin{aligned}
+h_{ji}(t) &amp;= h_{0j}\left(t e^{\tilde{\bf x}_{ji}^{\top}\alpha_j}; \theta_j\right) e^{{\bf x}_{ji}^{\top}\beta_j}, \qquad
+H_{ji}(t) = H_{0j}\left(t e^{\tilde{\bf x}_{ji}^{\top}\alpha_j}; \theta_j\right) e^{{\bf x}_{ji}^{\top}\beta_j - \tilde{\bf x}_{ji}^{\top}\alpha_j}, \\
+S_{ji}(t) &amp;= \exp\{-H_{ji}(t)\}, \qquad f_{ji}(t) = h_{ji}(t) S_{ji}(t).
+\end{aligned}
+\]</span></p>
+<p>The other structures are special cases: PH (<span class="math inline">\(\alpha_j = 0\)</span>), AFT (<span class="math inline">\(\tilde{\bf x}_{ji} = {\bf x}_{ji}\)</span> and <span class="math inline">\(\alpha_j = \beta_j\)</span>), AH (<span class="math inline">\(\beta_j = 0\)</span>), and baseline (<span class="math inline">\(\alpha_j = \beta_j = 0\)</span>).</p>
+<p>For the copula <span class="math inline">\(C(u, v; \vartheta)\)</span>, let <span class="math inline">\(C_u = \partial C/\partial u\)</span>, <span class="math inline">\(C_v = \partial C/\partial v\)</span> and <span class="math inline">\(c = \partial^2 C/\partial u \partial v\)</span> be its partial derivatives and density. The copula parameter of individual <span class="math inline">\(i\)</span> is <span class="math inline">\(\vartheta_i = g^{-1}(\gamma_0 + {\bf z}_i^{\top}\gamma)\)</span>, where <span class="math inline">\(g\)</span> is the link function of the family (Section 1.2); when <code>des_cop = NULL</code>, <span class="math inline">\(\vartheta_i = g^{-1}(\gamma_0)\)</span> for all <span class="math inline">\(i\)</span>. Finally, let <span class="math inline">\(u_i = S_{1i}(t_{1i})\)</span> and <span class="math inline">\(v_i = S_{2i}(t_{2i})\)</span>.</p>
+<p>The log-likelihood function of <span class="math inline">\(\psi = (\theta_1, \alpha_1, \beta_1, \theta_2, \alpha_2, \beta_2, \gamma_0, \gamma)\)</span> is</p>
+<p><span class="math display">\[
+\begin{aligned}
+\ell(\psi) = \sum_{i=1}^{n} \Big\{ &amp; \delta_{1i}\delta_{2i} \log c(u_i, v_i; \vartheta_i)
++ \delta_{1i}(1 - \delta_{2i}) \log C_u(u_i, v_i; \vartheta_i) \\
+&amp; + (1 - \delta_{1i})\delta_{2i} \log C_v(u_i, v_i; \vartheta_i)
++ (1 - \delta_{1i})(1 - \delta_{2i}) \log C(u_i, v_i; \vartheta_i) \\
+&amp; + \delta_{1i} \left[\log h_{1i}(t_{1i}) - H_{1i}(t_{1i})\right]
++ \delta_{2i} \left[\log h_{2i}(t_{2i}) - H_{2i}(t_{2i})\right] \Big\}.
+\end{aligned}
+\]</span></p>
+<p>The four copula terms correspond to both times observed, only <span class="math inline">\(T_1\)</span> observed, only <span class="math inline">\(T_2\)</span> observed, and both times censored. <code>MGHMLE</code> maximises <span class="math inline">\(\ell(\psi)\)</span> with all positive parameters log-transformed and the copula parameter on its link scale, so that <span class="math inline">\(\psi\)</span> lies on the real line.</p>
 </section>
 <section id="inputs-and-outputs" class="level2" data-number="1.4">
 <h2 data-number="1.4" class="anchored" data-anchor-id="inputs-and-outputs"><span class="header-section-number">1.4</span> Inputs and outputs</h2>
