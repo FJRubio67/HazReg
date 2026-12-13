@@ -26,11 +26,11 @@ simGH(
 
 \item{n}{: sample size (number of individuals)}
 
-\item{des}{: Design matrix for AFT, PH, and AH models}
+\item{des}{: Design matrix for AFT and PH models}
 
 \item{des_h}{: Design matrix for GH model (hazard scale)}
 
-\item{des_t}{: Design matrix for GH model (time scale)}
+\item{des_t}{: Design matrix for GH and AH models (time scale)}
 
 \item{theta}{:  parameters of the baseline hazard}
 
