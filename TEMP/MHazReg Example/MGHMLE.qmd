@@ -1,0 +1,547 @@
+---
+title: "MGHMLE: Bivariate copula-based hazard regression models for survival data"
+author: '[F. Javier Rubio](https://sites.google.com/site/fjavierrubio67/)'
+date: today
+format:
+  html:
+    theme: flatly
+    code-fold: true
+    toc: true
+    number-sections: true
+bibliography: references.bib
+---
+
+# Models
+
+The `MGHMLE` command of the `HazReg` R package fits bivariate survival models for two
+(overall) survival times $(T_1, T_2)$, both subject to right censoring. The joint
+survival function is constructed by linking the two marginal survival functions
+through a copula [@nelsen:2006; @marra:2020]:
+
+$$
+S(t_1, t_2 \mid {\bf x}) = P(T_1 > t_1, T_2 > t_2 \mid {\bf x}) = C\left(S_1(t_1 \mid {\bf x}_1), S_2(t_2 \mid {\bf x}_2); \vartheta \right),
+$$
+
+where $C(\cdot,\cdot;\vartheta)$ is a copula with parameter $\vartheta$, and $S_1$ and
+$S_2$ are the marginal survival functions.
+
+Each marginal survival function is specified through one of the hazard structures
+available in `GHMLE`: General Hazard (GH) [@chen:2001; @rubio:2019], Accelerated Failure
+Time (AFT) [@kalbfleisch:2011], Proportional Hazards (PH) [@cox:1972], Accelerated
+Hazards (AH) [@chen:2000], or no covariates ("baseline"). The two margins may have
+**different hazard structures and different baseline distributions**, for example a GH
+margin with a PGW baseline for $T_1$ and a PH margin with a lognormal baseline for $T_2$.
+
+These models are fitted using the R commands `nlminb` (default) and `optim`. Thus,
+the user needs to specify the initial points and to check the convergence of the
+optimisation step, as usual.
+
+## Marginal hazard structures
+
+For margin $j = 1, 2$, the GH structure is
+
+$$
+h_j(t; \alpha_j, \beta_j, \theta_j, {\bf x}_j) = h_{0j}\left(t \exp\{\tilde{\bf x}_j^{\top}\alpha_j\}; \theta_j\right) \exp\{{\bf x}_j^{\top}\beta_j\},
+$$
+
+where ${\bf x}_j$ are the covariates that affect the hazard level (design matrix `desj`),
+and $\tilde{\bf x}_j$ are the covariates that affect the time level (design matrix
+`des_tj`). The PH and AFT structures use only `desj`, and the AH structure uses only
+`des_tj`. Design matrices that a structure does not use can be set to `NULL`. As in
+`GHMLE`, the GH structure is not available with a Weibull baseline, because the model
+is not identifiable in that case [@chen:2001].
+
+The available baseline hazards are the same as in `GHMLE`: PGW, EW, generalised gamma,
+gamma, lognormal, log-logistic and Weibull.
+
+## Copulas
+
+All copula functions, conditional copulas and copula densities are evaluated with the
+analytic implementations of the R package `copula` [@kojadinovic:2010]. No numerical
+differentiation is used. The available families are listed below. The copula parameter
+is estimated on the real line through the link function in the table.
+
+| Family | Code | $\vartheta$ | Link | Kendall's $\tau$ |
+|:---|:---|:---|:---|:---|
+| Gaussian | `"N"` | $(-1, 1)$ | $\tanh^{-1}(\vartheta)$ | $(-1, 1)$ |
+| Student-t (fixed integer df) | `"T"` | $(-1, 1)$ | $\tanh^{-1}(\vartheta)$ | $(-1, 1)$ |
+| Frank | `"F"` | $\mathbb{R}\setminus\{0\}$ | $\vartheta$ | $(-1, 1)$ |
+| Ali-Mikhail-Haq | `"AMH"` | $[-1, 1)$ | $\tanh^{-1}(\vartheta)$ | $[-0.182, 1/3)$ |
+| Clayton | `"C0"`, `"C180"` | $(0, \infty)$ | $\log(\vartheta)$ | $(0, 1)$ |
+| Gumbel | `"G0"`, `"G180"` | $[1, \infty)$ | $\log(\vartheta - 1)$ | $[0, 1)$ |
+| Joe | `"J0"`, `"J180"` | $[1, \infty)$ | $\log(\vartheta - 1)$ | $[0, 1)$ |
+
+The Clayton, Gumbel and Joe copulas are also available rotated by 90 and 270 degrees
+(`"C90"`, `"C270"`, `"G90"`, `"G270"`, `"J90"`, `"J270"`), which give negative
+dependence. The rotations are defined as $C_{90}(u, v) = v - C(1 - u, v)$,
+$C_{180}(u, v) = u + v - 1 + C(1 - u, 1 - v)$ and $C_{270}(u, v) = u - C(u, 1 - v)$.
+
+The copula parameter can be a scalar (`des_cop = NULL`), or it can depend on covariates
+through a linear predictor on the link scale, $g(\vartheta_i) = \gamma_0 + {\bf z}_i^{\top}\gamma$,
+where ${\bf z}_i$ are the rows of the design matrix `des_cop` (an intercept is always included).
+
+## Likelihood
+
+Let $\delta_{ji}$ be the vital status indicator of $T_{ji}$, and $u_i = S_1(t_{1i})$,
+$v_i = S_2(t_{2i})$. The log-likelihood is the sum of the following contributions,
+depending on which of the two times are observed:
+
+| $\delta_1$ | $\delta_2$ | Contribution |
+|:---:|:---:|:---|
+| 1 | 1 | $\log c(u, v) + \log f_1(t_1) + \log f_2(t_2)$ |
+| 1 | 0 | $\log \partial_u C(u, v) + \log f_1(t_1)$ |
+| 0 | 1 | $\log \partial_v C(u, v) + \log f_2(t_2)$ |
+| 0 | 0 | $\log C(u, v)$ |
+
+## Inputs and outputs
+
+* `times` and `status` are $n \times 2$ matrices.
+* `hstr` and `dist` are character vectors of length 2, one entry per margin.
+* `init` is ordered as (margin 1: baseline parameters, $\alpha_1$, $\beta_1$; margin 2: baseline parameters, $\alpha_2$, $\beta_2$; copula: $\gamma_0$, $\gamma$), all on the real line. Baseline parameters use the same parameterisation as in `GHMLE`.
+* The output contains the negative log-likelihood function (`log_lik`), the output of the optimiser (`OPT`), the MLE in the original parameterisation (`MLE`), the copula parameter (`theta`) and Kendall's $\tau$ (`tau`), one value per observation when `des_cop` is used.
+
+The companion function `simMGH` simulates bivariate times from the same models, using the
+same parameter layout.
+
+# Illustrative example: R code
+
+In this example, we analyse the `diabetic` data set from the R package `survival`. This
+data set contains information on 197 patients with diabetic retinopathy who took part in
+the Diabetic Retinopathy Study [@huster:1989]. For each patient, one eye was randomly
+assigned to laser treatment and the other eye was left untreated. The outcome is the time
+to blindness (visual acuity below 5/200) in each eye. These are bivariate survival times
+that are expected to be positively dependent, since both eyes belong to the same patient.
+
+We denote by $T_1$ the time to blindness of the treated eye and by $T_2$ that of the
+untreated eye (in years). For the treated eye, we consider the covariates age
+(standardised), laser type (argon vs xenon) and the risk score of that eye
+(standardised). For the untreated eye, we consider age and the risk score of that eye.
+
+We proceed in four steps:
+
+1. Select the marginal hazard structure and baseline hazard for each eye using `GHMLE`.
+2. Select the copula family with `MGHMLE`, using the selected margins.
+3. Check alternative joint marginal structures (including mixed structures).
+4. Model the copula parameter as a function of covariates.
+
+We compare models in terms of AIC (BIC can be used as well), and summarise the selected
+model with the available tools in this package. Finally, we illustrate `simMGH` with a
+small simulation.
+
+## Data preparation
+
+```{r}
+rm(list=ls())
+
+# Required packages
+#library(devtools)
+#install_github("FJRubio67/HazReg")
+library(HazReg)
+library(copula)
+library(survival)
+library(numDeriv)
+library(knitr)
+library(mvtnorm)
+
+# Data
+data(diabetic, package = "survival")
+
+# One row per eye: treated eye (trt = 1) and untreated eye (trt = 0)
+trt <- diabetic[diabetic$trt == 1, ]
+ctr <- diabetic[diabetic$trt == 0, ]
+trt <- trt[order(trt$id), ]
+ctr <- ctr[order(ctr$id), ]
+n <- nrow(trt)
+
+# Bivariate survival times (in years) and vital status indicators
+times <- cbind(trt$time, ctr$time)/12
+status <- cbind(trt$status, ctr$status)
+colnames(times) <- colnames(status) <- c("treated", "untreated")
+
+# Number of events in each eye
+colSums(status)
+
+# Covariates
+age <- as.vector(scale(trt$age))
+argon <- as.numeric(trt$laser == "argon")
+
+# Design matrix for the treated eye
+X1 <- cbind(age = age, argon = argon, risk = as.vector(scale(trt$risk)))
+
+# Design matrix for the untreated eye
+X2 <- cbind(age = age, risk = as.vector(scale(ctr$risk)))
+
+# Kaplan-Meier estimators for each eye
+km1 <- survfit(Surv(times[,1], status[,1]) ~ 1)
+km2 <- survfit(Surv(times[,2], status[,2]) ~ 1)
+
+plot(km1, conf.int = FALSE, lwd = 2, ylim = c(0,1), xlab = "Time (years)",
+     ylab = "Survival (no blindness)", cex.axis = 1.5, cex.lab = 1.5)
+lines(km2, conf.int = FALSE, lwd = 2, lty = 2)
+legend("bottomleft", legend = c("Treated eye", "Untreated eye"), lwd = 2, lty = 1:2)
+```
+
+## Step 1: marginal models
+
+We fit the PH, AFT, AH and GH structures with PGW, lognormal and log-logistic baseline
+hazards to each eye separately, using `GHMLE`. For the GH models, the time-level and
+hazard-level covariates are the same.
+
+```{r}
+# Control parameters for nlminb
+ctl <- list(iter.max = 10000, eval.max = 10000)
+
+# Number of baseline parameters
+nbase <- c(PGW = 3, LogNormal = 2, LogLogistic = 2)
+
+hstrs <- c("PH", "AFT", "AH", "GH")
+dists <- c("PGW", "LogNormal", "LogLogistic")
+
+AICmarg <- matrix(NA, nrow = length(hstrs)*length(dists), ncol = 2,
+                  dimnames = list(NULL, c("treated", "untreated")))
+labels <- c()
+k <- 0
+for(d in dists){
+  for(h in hstrs){
+    k <- k + 1
+    labels[k] <- paste0(d, h)
+    for(j in 1:2){
+      X <- if(j == 1) X1 else X2
+      npar <- nbase[d] + ncol(X)*ifelse(h == "GH", 2, 1)
+      fit <- GHMLE(init = rep(0, npar), times = times[,j], status = status[,j],
+                   hstr = h, dist = d, des = X, des_t = X,
+                   method = "nlminb", control = ctl)
+      AICmarg[k, j] <- 2*fit$OPT$objective + 2*npar
+    }
+  }
+}
+rownames(AICmarg) <- labels
+
+# AICs of the marginal models
+kable(AICmarg, digits = 2)
+
+# Best marginal model for each eye
+apply(AICmarg, 2, function(x) labels[which.min(x)])
+```
+
+The lognormal PH model has the lowest AIC for both eyes. With 54 and 101 events, several
+structures are close in terms of AIC, so we revisit this choice in Step 3 using the joint
+model.
+
+## Step 2: copula selection
+
+We now fit `MGHMLE` with lognormal PH margins and different copulas. The marginal MLEs
+from Step 1 are used as initial points for the marginal parameters, and 0 is used for the
+copula parameter (on the link scale). We include the copulas that allow for positive
+dependence, as well as the Student-t copula with 4 degrees of freedom.
+
+```{r}
+# Marginal fits (initial points)
+OPTLNPH1 <- GHMLE(init = rep(0, 2 + ncol(X1)), times = times[,1], status = status[,1],
+                  hstr = "PH", dist = "LogNormal", des = X1, method = "nlminb", control = ctl)
+OPTLNPH2 <- GHMLE(init = rep(0, 2 + ncol(X2)), times = times[,2], status = status[,2],
+                  hstr = "PH", dist = "LogNormal", des = X2, method = "nlminb", control = ctl)
+init.marg <- c(OPTLNPH1$OPT$par, OPTLNPH2$OPT$par)
+
+# AIC under independence (sum of the marginal models)
+AICind <- 2*(OPTLNPH1$OPT$objective + OPTLNPH2$OPT$objective) + 2*length(init.marg)
+
+copulas <- c("N", "T", "F", "AMH", "C0", "C180", "G0", "G180", "J0", "J180")
+
+FITcop <- list()
+for(cop in copulas){
+  FITcop[[cop]] <- MGHMLE(init = c(init.marg, 0), times = times, status = status,
+                          hstr = c("PH", "PH"), dist = c("LogNormal", "LogNormal"),
+                          copula = cop, des1 = X1, des2 = X2, cop_df = 4,
+                          method = "nlminb", control = ctl)
+}
+
+# Summary: AIC, copula parameter, Kendall's tau, convergence
+TABcop <- t(sapply(FITcop, function(fit) c(AIC = 2*fit$OPT$objective + 2*length(fit$OPT$par),
+                                          theta = fit$theta[1], tau = fit$tau[1],
+                                          convergence = fit$OPT$convergence)))
+TABcop <- rbind(TABcop, Independence = c(AICind, NA, 0, NA))
+kable(TABcop[order(TABcop[, "AIC"]), ], digits = 3)
+```
+
+All the copulas with positive dependence improve substantially on the independence model.
+Six families are within half an AIC unit of each other, with estimated Kendall's $\tau$
+between about 0.24 and 0.35, so the data cannot distinguish between them. Note that the
+AMH estimate is at the upper limit of its parameter space ($\tau < 1/3$). The rotations
+by 90 and 270 degrees (negative dependence) collapse to independence for these data (not
+shown). The Student-t copula has the lowest AIC, but its degrees of freedom were fixed at
+4 rather than estimated. We use the Frank copula, which has one parameter and an AIC only
+0.1 units higher, for the following steps.
+
+## Step 3: alternative marginal structures
+
+We now fit the joint model with the Frank copula and different marginal structures,
+including mixed structures where the two eyes have different hazard structures and
+baseline hazards.
+
+```{r}
+# Model configurations: hazard structures and baseline hazards for each eye
+configs <- list(
+  "PH-LN / PH-LN" = list(hstr = c("PH", "PH"), dist = c("LogNormal", "LogNormal")),
+  "AFT-LN / AFT-LN" = list(hstr = c("AFT", "AFT"), dist = c("LogNormal", "LogNormal")),
+  "PH-LN / AFT-LN" = list(hstr = c("PH", "AFT"), dist = c("LogNormal", "LogNormal")),
+  "PH-PGW / PH-LN" = list(hstr = c("PH", "PH"), dist = c("PGW", "LogNormal")),
+  "GH-PGW / PH-LN" = list(hstr = c("GH", "PH"), dist = c("PGW", "LogNormal")),
+  "GH-LN / GH-LN" = list(hstr = c("GH", "GH"), dist = c("LogNormal", "LogNormal"))
+)
+
+# Number of parameters in each margin
+npar.marg <- function(h, d, X) nbase[d] + ncol(X)*ifelse(h == "GH", 2, 1)
+
+FITstr <- list()
+for(cf in names(configs)){
+  h <- configs[[cf]]$hstr
+  d <- configs[[cf]]$dist
+  npar <- npar.marg(h[1], d[1], X1) + npar.marg(h[2], d[2], X2) + 1
+  FITstr[[cf]] <- MGHMLE(init = rep(0, npar), times = times, status = status,
+                         hstr = h, dist = d, copula = "F",
+                         des1 = X1, des_t1 = X1, des2 = X2, des_t2 = X2,
+                         method = "nlminb", control = ctl)
+}
+
+TABstr <- t(sapply(FITstr, function(fit) c(AIC = 2*fit$OPT$objective + 2*length(fit$OPT$par),
+                                          npar = length(fit$OPT$par), tau = fit$tau[1],
+                                          convergence = fit$OPT$convergence)))
+kable(TABstr, digits = 3)
+```
+
+The model with lognormal PH margins for both eyes has the lowest AIC, which agrees with
+the marginal analysis in Step 1. The estimated Kendall's $\tau$ is stable across the
+marginal specifications.
+
+## Step 4: covariate-dependent copula parameter
+
+We now let the Frank copula parameter depend on age, and on age and laser type, through
+$\vartheta_i = \gamma_0 + {\bf z}_i^{\top}\gamma$ (the Frank copula uses the identity
+link). Since age takes many distinct values, these fits are slower than those with a
+scalar copula parameter.
+
+```{r}
+# Copula parameter depending on age
+OPTFage <- MGHMLE(init = c(init.marg, 0, 0), times = times, status = status,
+                  hstr = c("PH", "PH"), dist = c("LogNormal", "LogNormal"),
+                  copula = "F", des1 = X1, des2 = X2, des_cop = cbind(age = age),
+                  method = "nlminb", control = ctl)
+
+# Copula parameter depending on age and laser type
+OPTFagelaser <- MGHMLE(init = c(init.marg, 0, 0, 0), times = times, status = status,
+                       hstr = c("PH", "PH"), dist = c("LogNormal", "LogNormal"),
+                       copula = "F", des1 = X1, des2 = X2,
+                       des_cop = cbind(age = age, argon = argon),
+                       method = "nlminb", control = ctl)
+
+FITdep <- list("Scalar" = FITcop[["F"]], "Age" = OPTFage, "Age + laser" = OPTFagelaser)
+TABdep <- t(sapply(FITdep, function(fit) c(AIC = 2*fit$OPT$objective + 2*length(fit$OPT$par),
+                                          npar = length(fit$OPT$par),
+                                          convergence = fit$OPT$convergence)))
+kable(TABdep, digits = 3)
+```
+
+Letting the copula parameter depend on age reduces the AIC by about 1.2 units. Adding
+laser type reduces it by a further 0.5 units at the cost of one more parameter, so we
+select the more parsimonious model, in which the dependence between the two eyes varies
+with age. The evidence for an age effect on the dependence is weak (see the confidence
+interval for `cop.age` below), and we keep this model mainly to illustrate the summaries
+available for a covariate-dependent copula parameter.
+
+## Selected-model summaries
+
+```{r}
+# Selected model
+OPT <- OPTFage
+
+# MLE in the original parameterisation
+kable(OPT$MLE, digits = 3, col.names = "MLE")
+
+# 95% Confidence intervals under the reparameterisation
+CI <- Conf_Int(FUN = OPT$log_lik, MLE = OPT$OPT$par, level = 0.95)
+rownames(CI) <- names(OPT$MLE)
+rownames(CI)[c(2, 7)] <- c("m1.log(sigma)", "m2.log(sigma)")
+kable(CI, digits = 3)
+```
+
+### Kendall's $\tau$ as a function of age
+
+We obtain approximate 95% confidence intervals for Kendall's $\tau$ at different ages
+by simulating from the asymptotic normal distribution of the MLEs of the copula
+coefficients. The point estimate increases with age, but the intervals are wide.
+
+```{r}
+# Hessian and asymptotic covariance matrix
+HESS <- hessian(func = OPT$log_lik, x = OPT$OPT$par)
+Sigma <- solve(HESS)
+
+# Copula coefficients and their covariance matrix
+ind.cop <- OPT$model$index$copula
+gamma.hat <- OPT$OPT$par[ind.cop]
+Sigma.cop <- Sigma[ind.cop, ind.cop]
+
+# Kendall's tau of the Frank copula
+tau.frank <- Vectorize(function(theta){
+  if(abs(theta) < 1e-6) return(0)
+  tau(frankCopula(theta))
+})
+
+# Ages (original scale) and standardised ages
+ages <- seq(min(trt$age), max(trt$age), length.out = 30)
+ages.s <- (ages - mean(trt$age))/sd(trt$age)
+
+# Point estimates and Monte Carlo intervals
+set.seed(123)
+n.mc <- 1000
+gamma.mc <- rmvnorm(n.mc, mean = gamma.hat, sigma = Sigma.cop)
+tau.hat <- tau.frank(gamma.hat[1] + gamma.hat[2]*ages.s)
+tau.mc <- apply(gamma.mc, 1, function(g) tau.frank(g[1] + g[2]*ages.s))
+tau.L <- apply(tau.mc, 1, quantile, 0.025)
+tau.U <- apply(tau.mc, 1, quantile, 0.975)
+
+plot(ages, tau.hat, type = "l", lwd = 2, ylim = c(-0.2, 1),
+     xlab = "Age (years)", ylab = expression(paste("Kendall's ", tau)),
+     cex.axis = 1.5, cex.lab = 1.5)
+lines(ages, tau.L, lty = 2, lwd = 2, col = "gray")
+lines(ages, tau.U, lty = 2, lwd = 2, col = "gray")
+abline(h = 0, lty = 3)
+```
+
+### Marginal and joint survival functions
+
+We compare the fitted population-averaged marginal survival functions with the
+Kaplan-Meier estimators for each eye. We also compare the fitted population-averaged
+joint survival function on the diagonal, $P(T_1 > t, T_2 > t)$, with the Kaplan-Meier
+estimator of $\min(T_1, T_2)$. This comparison is possible because both eyes of each
+patient share the same censoring time in these data.
+
+```{r}
+MLE <- OPT$MLE
+
+# Fitted marginal survival functions for each patient (lognormal PH margins)
+surv1 <- function(t) exp(-chlnorm(t, MLE["m1.mu"], MLE["m1.sigma"])*
+                           exp(X1 %*% MLE[c("m1.beta.age", "m1.beta.argon", "m1.beta.risk")]))
+surv2 <- function(t) exp(-chlnorm(t, MLE["m2.mu"], MLE["m2.sigma"])*
+                           exp(X2 %*% MLE[c("m2.beta.age", "m2.beta.risk")]))
+
+# Population-averaged marginal survival functions
+pop_surv1 <- Vectorize(function(t) mean(surv1(t)))
+pop_surv2 <- Vectorize(function(t) mean(surv2(t)))
+
+# Population-averaged joint survival function on the diagonal
+theta.i <- OPT$theta
+utheta <- unique(theta.i)
+group <- match(theta.i, utheta)
+pop_joint <- Vectorize(function(t){
+  u <- pmin(pmax(surv1(t), 1e-15), 1 - 1e-15)
+  v <- pmin(pmax(surv2(t), 1e-15), 1 - 1e-15)
+  joint <- numeric(n)
+  for(k in seq_along(utheta)){
+    id <- which(group == k)
+    joint[id] <- pCopula(cbind(u[id], v[id]), frankCopula(utheta[k]))
+  }
+  mean(joint)
+})
+
+# Kaplan-Meier estimator of min(T1, T2)
+tmin <- pmin(times[,1], times[,2])
+dmin <- ifelse(times[,1] < times[,2], status[,1],
+               ifelse(times[,2] < times[,1], status[,2], pmax(status[,1], status[,2])))
+kmmin <- survfit(Surv(tmin, dmin) ~ 1)
+
+tgrid <- seq(0.01, max(times), length.out = 100)
+
+par(mfrow = c(1, 3))
+plot(km1$time, km1$surv, type = "s", lwd = 2, ylim = c(0, 1), main = "Treated eye",
+     xlab = "Time (years)", ylab = "Survival", cex.axis = 1.5, cex.lab = 1.5, cex.main = 1.5)
+lines(tgrid, pop_surv1(tgrid), lwd = 2, lty = 2, col = "gray")
+plot(km2$time, km2$surv, type = "s", lwd = 2, ylim = c(0, 1), main = "Untreated eye",
+     xlab = "Time (years)", ylab = "Survival", cex.axis = 1.5, cex.lab = 1.5, cex.main = 1.5)
+lines(tgrid, pop_surv2(tgrid), lwd = 2, lty = 2, col = "gray")
+plot(kmmin$time, kmmin$surv, type = "s", lwd = 2, ylim = c(0, 1), main = "Both eyes",
+     xlab = "Time (years)", ylab = "Joint survival", cex.axis = 1.5, cex.lab = 1.5, cex.main = 1.5)
+lines(tgrid, pop_joint(tgrid), lwd = 2, lty = 2, col = "gray")
+legend("bottomleft", legend = c("KM", "Parametric"), col = c("black", "gray"),
+       lwd = c(2, 2), lty = c(1, 2))
+par(mfrow = c(1, 1))
+```
+
+### Conditional survival
+
+The joint model also gives conditional quantities. For example, the probability that the
+untreated eye remains free of blindness up to time $t$ given that the treated eye is free
+of blindness up to time $t$ is $P(T_2 > t \mid T_1 > t) = S(t, t)/S_1(t)$. We compare this
+probability with the marginal probability $P(T_2 > t)$ (both population-averaged).
+
+```{r}
+cond_surv <- pop_joint(tgrid)/pop_surv1(tgrid)
+
+plot(tgrid, cond_surv, type = "l", lwd = 2, ylim = c(0, 1),
+     xlab = "Time (years)", ylab = "Untreated eye survival",
+     cex.axis = 1.5, cex.lab = 1.5)
+lines(tgrid, pop_surv2(tgrid), lwd = 2, lty = 2, col = "gray")
+legend("bottomleft", legend = c(expression(P(T[2] > t ~ "|" ~ T[1] > t)), expression(P(T[2] > t))),
+       col = c("black", "gray"), lwd = 2, lty = 1:2)
+```
+
+# Simulated data: `simMGH`
+
+The function `simMGH` simulates bivariate survival times from the models fitted by
+`MGHMLE`, using the same parameter layout as `init`. Here we simulate from a model
+with a GH margin with PGW baseline hazard, a PH margin with lognormal baseline hazard,
+and a Clayton copula whose parameter depends on a binary covariate. We then add
+independent censoring and fit the model.
+
+```{r}
+set.seed(1234)
+ns <- 2000
+
+# Covariates
+x1 <- rnorm(ns)
+x2 <- rbinom(ns, 1, 0.5)
+Xs1 <- cbind(x1 = x1, x2 = x2)   # hazard-level covariates, margin 1
+Xts1 <- cbind(x1 = x1)           # time-level covariates, margin 1
+Xs2 <- cbind(x2 = x2)            # covariates, margin 2
+Zs <- cbind(x2 = x2)             # copula covariates
+
+# True parameters (real line):
+# margin 1 (GH-PGW): log(sigma), log(nu), log(gamma), alpha, beta
+# margin 2 (PH-LN): mu, log(sigma), beta
+# copula (Clayton): log(theta) = gamma0 + gamma1*x2
+true.par <- c(log(2), log(0.8), log(3), 0.3, -0.4, 0.5,
+              1.5, log(0.8), 0.6,
+              log(1), 0.7)
+
+# Simulated times to event
+sim.times <- simMGH(seed = 1234, n = ns, par = true.par,
+                    hstr = c("GH", "PH"), dist = c("PGW", "LogNormal"), copula = "C0",
+                    des1 = Xs1, des_t1 = Xts1, des2 = Xs2, des_cop = Zs)
+
+# Independent censoring
+cens <- matrix(rexp(2*ns, rate = 0.05), ncol = 2)
+sim.obs <- pmin(sim.times, cens)
+sim.status <- (sim.times <= cens)*1
+
+# Censoring rates
+1 - colMeans(sim.status)
+
+# Model fit
+OPTsim <- MGHMLE(init = rep(0, length(true.par)), times = sim.obs, status = sim.status,
+                 hstr = c("GH", "PH"), dist = c("PGW", "LogNormal"), copula = "C0",
+                 des1 = Xs1, des_t1 = Xts1, des2 = Xs2, des_cop = Zs,
+                 method = "nlminb", control = ctl)
+OPTsim$OPT$convergence
+
+# True values and estimates (real line)
+CIsim <- Conf_Int(FUN = OPTsim$log_lik, MLE = OPTsim$OPT$par, level = 0.95)
+TABsim <- cbind(True = true.par, CIsim[, c("Transf MLE", "Lower", "Upper")])
+rownames(TABsim) <- c("m1.log(sigma)", "m1.log(nu)", "m1.log(gamma)", "m1.alpha.x1",
+                      "m1.beta.x1", "m1.beta.x2", "m2.mu", "m2.log(sigma)", "m2.beta.x2",
+                      "cop.(Intercept)", "cop.x2")
+kable(TABsim, digits = 3)
+```
+
+In this simulated sample, all the 95% confidence intervals contain the true parameter
+values. The time-level effect $\alpha$ of the GH margin is estimated less precisely than
+the other parameters, as is common for GH models.
