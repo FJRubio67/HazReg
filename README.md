@@ -80,6 +80,7 @@ e.g. `?hpgw`, `?hggama`.
 - [HazReg.jl](https://github.com/FJRubio67/HazReg.jl) — Julia implementation
 - [MEGH](https://github.com/FJRubio67/MEGH) — GH models for clustered survival data
 - [SimLT](https://github.com/FJRubio67/SimLT) — Simulating survival times from life tables
+- [PTCMGH: Promotion Time Cure Models with a General Hazard Structure](https://github.com/FJRubio67/PTCMGH)
 
 ## Citation
 
