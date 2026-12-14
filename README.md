@@ -72,6 +72,7 @@ e.g. `?hpgw`, `?hggama`.
 - [Relative survival: Excess hazard models](https://fjrubio-xhazreg.share.connect.posit.cloud/) — Cloud Connect
 - [Simulating from a GH structure](https://fjrubio-simgh.share.connect.posit.cloud/) — Cloud Connect
 - [Simulating survival times from a General Hazard structure with a flexible baseline hazard](https://fjrubio-ghsim.share.connect.posit.cloud/) - Cloud Connect
+- [MGHMLE: Bivariate copula-based hazard regression models for survival data](https://fjrubio-mhazreg.share.connect.posit.cloud)
 
 ## Related resources
 
