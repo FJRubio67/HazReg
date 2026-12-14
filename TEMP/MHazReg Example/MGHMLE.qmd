@@ -13,10 +13,7 @@ bibliography: references.bib
 
 # Models
 
-The `MGHMLE` command of the `HazReg` R package fits bivariate survival models for two
-(overall) survival times $(T_1, T_2)$, both subject to right censoring. The joint
-survival function is constructed by linking the two marginal survival functions
-through a copula [@nelsen:2006; @marra:2020]:
+The `MGHMLE` command of the [`HazReg`](https://github.com/FJRubio67/HazReg) R package fits bivariate survival models for two (overall) survival times $(T_1, T_2)$, both subject to right censoring. The joint survival function is constructed by linking the two marginal survival functions through a copula [@nelsen:2006; @marra:2020]:
 
 $$
 S(t_1, t_2 \mid {\bf x}) = P(T_1 > t_1, T_2 > t_2 \mid {\bf x}) = C\left(S_1(t_1 \mid {\bf x}_1), S_2(t_2 \mid {\bf x}_2); \vartheta \right),
@@ -159,7 +156,7 @@ untreated eye (in years). For the treated eye, we consider the covariates age
 
 We proceed in four steps:
 
-1. Select the marginal hazard structure and baseline hazard for each eye using `GHMLE`.
+1. Select the marginal hazard structure and baseline hazard for each eye using `GHMLE` using AIC (other approaches can be used, including joint/simultaneous model selection).
 2. Select the copula family with `MGHMLE`, using the selected margins.
 3. Check alternative joint marginal structures (including mixed structures).
 4. Model the copula parameter as a function of covariates.
