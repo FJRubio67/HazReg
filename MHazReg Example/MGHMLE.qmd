@@ -532,7 +532,7 @@ independent censoring and fit the model.
 
 ```{r}
 set.seed(1234)
-ns <- 2000
+ns <- 10000
 
 # Covariates
 x1 <- rnorm(ns)
@@ -582,3 +582,8 @@ kable(TABsim, digits = 3)
 In this simulated sample, all the 95% confidence intervals contain the true parameter
 values. The time-level effect $\alpha$ of the GH margin is estimated less precisely than
 the other parameters, as is common for GH models.
+
+
+```{r}
+sessionInfo()
+```

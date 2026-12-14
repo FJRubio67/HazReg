@@ -4,9 +4,9 @@ Title: Parametric hazard-based regression models
 Version: 0.2.0
 Author: F. Javier Rubio
 Maintainer: F. Javier Rubio <fxrubio@gmail.com>
-Description: The HazReg R package implements the following parametric hazard-based regression models for survival data, in the overall and relative survival frameworks.
+Description: The HazReg R package implements parametric hazard-based regression models for survival data, in the overall (univariate and bivariate) and relative survival frameworks.
 License: What license is it under?
 Encoding: UTF-8
 LazyData: true
-RoxygenNote: 7.3.3
 Imports: numDeriv, matrixStats, copula
+Config/roxygen2/version: 8.0.0
